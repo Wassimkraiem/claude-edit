@@ -1,0 +1,6 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Edit</title><link rel="stylesheet" href="/ui/base.css"></head><body>
+<script type="module">
+import { api } from '/ui/kit.js'; import { STEPS } from '/ui/steps.js';
+const s = await api('/api/state');   // open the step that waits for the user: the first one not approved yet
+location.replace((STEPS.find(([k]) => s[k] !== 'approved') || STEPS[STEPS.length - 1])[2]);
+</script></body></html>

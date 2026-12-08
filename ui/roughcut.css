@@ -1,0 +1,34 @@
+/* Rough cut page (ui/roughcut-page.js) */
+.rc { display: grid; grid-template-rows: 52px minmax(0, 1fr) 280px 30px; height: calc(100vh - var(--rc-top, 0px)); min-height: 560px; user-select: none; }
+.rc header { display: flex; align-items: center; gap: 10px; padding: 0 16px; border-bottom: 1px solid var(--color-rule); background: var(--color-paper-2); }
+.rc header h1 { font-size: 15px; font-weight: 600; margin: 0; }
+.rc header .sp { flex: 1; }
+.rc .rc-film { font: 12px var(--font-outlier); color: var(--color-muted); }
+.rc .rc-status { font: 11px var(--font-outlier); color: var(--color-muted); border: 1px solid var(--color-rule-2); border-radius: 99px; padding: 2px 9px; }
+.rc .rc-status.ok { color: var(--color-live); border-color: var(--color-live); }
+.rc-seg { display: flex; background: var(--color-paper); border: 1px solid var(--color-rule-2); border-radius: 99px; padding: 3px; }
+.rc-seg button { border: 0; background: none; color: var(--color-ink-2); padding: 4px 14px; border-radius: 99px; }
+.rc-seg button.on { background: var(--color-accent); color: var(--color-accent-ink); font-weight: 600; }
+.rc-mid { display: grid; grid-template-columns: 210px minmax(0, 1fr); min-height: 0; }
+.rc-bin { background: var(--color-paper-2); border-right: 1px solid var(--color-rule); padding: 12px; overflow: auto; }
+.rc-bin h3 { font: 600 11px var(--font-outlier); letter-spacing: .08em; text-transform: uppercase; color: var(--color-muted); margin: 0 0 10px; }
+.rc-bin p { color: var(--color-muted); font-size: 12px; line-height: 1.4; }
+.rc-media { display: grid; grid-template-columns: 10px 1fr; gap: 2px 8px; border: 1px solid var(--color-rule-2); border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; background: var(--color-paper-3); cursor: grab; }
+.rc-media i { grid-row: span 2; border-radius: 3px; }
+.rc-media b { font-weight: 500; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rc-media small { color: var(--color-muted); font: 11px var(--font-outlier); }
+.rc-preview { display: flex; align-items: center; justify-content: center; padding: 14px; min-width: 0; min-height: 0; }
+.rc-stage { position: relative; aspect-ratio: 16 / 9; height: 100%; max-width: 100%; background: #000; border-radius: 10px; overflow: hidden; }
+.rc-stage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: all .35s var(--ease-out); }
+.rc-stage video.on { opacity: 1; }
+.rc-stage video.top { object-fit: cover; z-index: 1; }
+.rc-stage video.corner { inset: auto 3% 5% auto; width: 20%; height: 56%; object-fit: cover; border-radius: 12px; z-index: 2; box-shadow: 0 10px 30px #000a; }
+.rc-tc { position: absolute; left: 12px; top: 10px; z-index: 3; font: 12px var(--font-outlier); background: #0009; padding: 3px 8px; border-radius: 6px; }
+.rc-mode { position: absolute; right: 12px; top: 10px; z-index: 3; font: 600 11px var(--font-outlier); padding: 3px 8px; border-radius: 6px; background: var(--color-accent-2); color: var(--color-accent-ink); }
+.rc-mode.before { background: var(--color-muted); }
+.rc-tlwrap { position: relative; border-top: 1px solid var(--color-rule); background: var(--color-paper); min-height: 0; overflow: hidden; }
+.rc-tl { display: block; width: 100%; }
+.rc-hint { position: absolute; left: 50%; top: 6px; transform: translateX(-50%); background: var(--color-accent); color: var(--color-accent-ink); font: 600 12px var(--font-body); padding: 4px 12px; border-radius: 99px; }
+.rc footer { display: flex; gap: 18px; align-items: center; padding: 0 16px; border-top: 1px solid var(--color-rule); background: var(--color-paper-2); font: 11px var(--font-outlier); color: var(--color-muted); white-space: nowrap; overflow: hidden; }
+.rc footer kbd { color: var(--color-ink); border: 1px solid var(--color-rule-2); border-radius: 4px; padding: 0 5px; margin-right: 4px; font: inherit; }
+.rc-ghost { position: fixed; pointer-events: none; z-index: 50; background: var(--color-accent); color: var(--color-accent-ink); padding: 4px 10px; border-radius: 6px; font-size: 12px; }

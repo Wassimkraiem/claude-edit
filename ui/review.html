@@ -1,0 +1,103 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Edit</title><link rel="stylesheet" href="/ui/base.css">
+<style>
+body{display:grid;grid-template-rows:auto 46px minmax(0,1fr) 132px;height:100vh;overflow:hidden}
+header{display:flex;align-items:center;gap:10px;padding:0 16px;background:var(--color-paper-2);border-bottom:1px solid var(--color-rule)}
+header h1{font-size:15px;margin:0}.sp{flex:1}.st{font:11px var(--font-outlier);color:var(--color-muted);border:1px solid var(--color-rule-2);border-radius:99px;padding:2px 9px}.st.ok{color:var(--color-live);border-color:var(--color-live)}
+#mid{display:grid;grid-template-columns:minmax(0,1fr) 330px;min-height:0}
+#stage{position:relative;overflow:hidden;background:#000;min-height:0}#stage iframe{position:absolute;left:50%;top:50%;border:0;transform-origin:0 0;background:#000}
+#load{position:absolute;inset:0;display:grid;place-items:center;color:var(--color-muted)}
+aside{display:grid;grid-template-rows:auto minmax(0,1fr);border-left:1px solid var(--color-rule);background:var(--color-paper-2);min-height:0}
+#compose{padding:12px;border-bottom:1px solid var(--color-rule)}#where{font:12px var(--font-outlier);color:var(--color-accent);margin-bottom:6px}
+textarea{width:100%;min-height:64px;resize:vertical;background:var(--color-paper);color:var(--color-ink);border:1px solid var(--color-rule-2);border-radius:8px;padding:8px;font:13px var(--font-body)}
+#compose .row{display:flex;gap:6px;margin-top:6px}#compose .row button{flex:1}
+#list{overflow:auto;padding:8px 12px}.note{border:1px solid var(--color-rule-2);border-radius:10px;padding:8px 10px;margin-bottom:8px;background:var(--color-paper-3);cursor:pointer}
+.note.done{opacity:.5}.note .w{display:flex;justify-content:space-between;font:11px var(--font-outlier);color:var(--color-accent)}.note .w button{padding:0 6px;border:0;background:none;color:var(--color-muted)}
+.note p{margin:4px 0 0;font-size:13px;white-space:pre-wrap}#none{color:var(--color-muted);font-size:13px;padding:8px 2px}
+#bot{border-top:1px solid var(--color-rule);background:var(--color-paper);display:grid;grid-template-rows:34px 1fr;min-height:0}
+#bar{display:flex;align-items:center;gap:10px;padding:0 14px;font:12px var(--font-outlier);color:var(--color-muted)}#bar b{color:var(--color-ink);font-weight:500}
+#bar kbd{color:var(--color-ink);border:1px solid var(--color-rule-2);border-radius:4px;padding:0 5px;margin-right:3px;font:inherit}
+#tl{position:relative;margin:0 14px 10px;cursor:pointer;user-select:none;touch-action:none}
+.lane{position:absolute;left:0;right:0}.lane.beats{top:4px;height:34px}.lane.marks{top:44px;height:18px}
+.bt{position:absolute;top:0;bottom:0;border-radius:5px;background:var(--color-paper-3);border:1px solid var(--color-rule-2);font:600 10px var(--font-outlier);color:var(--color-muted);padding:2px 5px;overflow:hidden;white-space:nowrap}
+.bt.cur{border-color:var(--color-accent);color:var(--color-ink)}
+.mk{position:absolute;top:2px;height:14px;min-width:6px;border-radius:4px;background:var(--color-accent)}.mk.done{background:var(--color-live);opacity:.6}
+#sel{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--color-accent) 28%,transparent);border-left:2px solid var(--color-accent);border-right:2px solid var(--color-accent);display:none;pointer-events:none}
+#ph{position:absolute;top:-2px;bottom:-2px;width:2px;background:#fff;pointer-events:none}
+#tl.plain{background:var(--color-paper-2);border-radius:6px}
+</style></head>
+<body><header><h1>Edit</h1><span class="st" id="st"></span><span class="sp"></span><button id="send">Send notes to Claude</button><button class="primary" id="ok">Approve the film</button></header>
+<div id="mid"><div id="stage"><div id="load">Loading the film…</div></div>
+<aside><div id="compose"><div id="where"></div><textarea id="text" placeholder="What to change here…"></textarea><div class="row"><button id="add" class="primary">Add note</button><button id="clr">Clear range</button></div></div><div id="list"></div></aside></div>
+<div id="bot"><div id="bar"><button id="play">Play</button><b id="tc">0:00.00</b><span id="fr"></span><span class="sp"></span>
+<span><kbd>Space</kbd>play</span><span><kbd>←</kbd><kbd>→</kbd>frame</span><span><kbd>I</kbd><kbd>O</kbd>range in / out</span><span><kbd>drag</kbd>select frames</span><span><kbd>N</kbd>note</span></div>
+<div id="tl"><div class="lane beats"></div><div class="lane marks"></div><div id="sel"></div><div id="ph"></div></div></div>
+<div id="toast"></div>
+<script type="module">
+import { h, api, toast, TC, $ } from '/ui/kit.js'; import { mountSteps, waitFor, goNext } from '/ui/steps.js';
+await mountSteps('edit');
+const info = await api('/api/film');
+if (info.none) { $('#mid').replaceChildren(); $('#bot').replaceChildren(); $('#send').hidden = $('#ok').hidden = true; waitFor($('#mid'), 'edit', 'Claude is building the film from the approved storyboard.'); }
+else {
+  const doc = await api('/api/notes'); let notes = doc.notes || [], status = doc.status || 'review', timer = 0;
+  const fps = info.fps || 30, beats = (info.beats || []).filter(b => b.t1 > b.t0), stage = $('#stage'), tl = $('#tl');
+  const frame = h('iframe', { src: '/film/' + info.page, title: 'The film', style: { width: info.w + 'px', height: info.h + 'px' } }); stage.append(frame);
+  const audio = info.audio ? new Audio('/film/' + info.audio) : null; if (audio) audio.preload = 'auto';
+  let dur = info.dur || 0, T = 0, playing = false, ready = false, last = performance.now(), sel = null, win = null;
+  const fit = () => { const k = Math.min(stage.clientWidth / info.w, stage.clientHeight / info.h); frame.style.transform = `translate(${-info.w * k / 2}px, ${-info.h * k / 2}px) scale(${k})`; };
+  new ResizeObserver(fit).observe(stage); fit();
+  const F = t => Math.round(t * fps), clamp = t => Math.max(0, Math.min(dur || 0, t)), pct = t => (dur ? t / dur * 100 : 0) + '%';
+  const draw = () => { if (ready) { try { win.renderOut(T); } catch (e) { $('#load').textContent = 'The film page failed: ' + e.message; $('#load').hidden = false; } }
+    $('#tc').textContent = TC(T); $('#fr').textContent = `frame ${F(T)} / ${F(dur)}`; $('#ph').style.left = pct(T);
+    for (const el of tl.querySelectorAll('.bt')) el.classList.toggle('cur', T >= +el.dataset.a && T < +el.dataset.b); };
+  const seek = t => { T = clamp(t); if (audio) { try { audio.currentTime = T; } catch { } } draw(); };
+  const stop = () => { playing = false; audio?.pause(); $('#play').textContent = 'Play'; };
+  const play = () => { if (!ready) return; if (T >= dur - 0.02) seek(0); playing = true; last = performance.now(); audio?.play().catch(() => { }); $('#play').textContent = 'Pause'; };
+  const tick = now => { const dt = (now - last) / 1000; last = now; if (playing) { T = audio && !audio.paused ? audio.currentTime : T + dt; if (T >= dur) { T = dur; stop(); } draw(); } requestAnimationFrame(tick); };
+  // the film page says when it can draw: window.READY, or a window.__ready promise
+  const wait = setInterval(() => { win = frame.contentWindow; if (!win) return;
+    if (win.READY !== true && typeof win.__ready?.then === 'function' && !win.__hook) { win.__hook = true; win.__ready.then(() => { win.READY = true; }, () => { }); }
+    if (win.READY === true && typeof win.renderOut === 'function') { clearInterval(wait); ready = true; dur = dur || +win.DUR || (audio && isFinite(audio.duration) ? audio.duration : 0) || 60; $('#load').hidden = true; layout(); draw(); } }, 150);
+  if (audio) audio.addEventListener('loadedmetadata', () => { if (!info.dur && isFinite(audio.duration)) { dur = audio.duration; layout(); draw(); } });
+
+  // ---------- notes: on the frame under the playhead, or on the selected range of frames
+  const where = () => sel ? `${TC(sel.a)} → ${TC(sel.b)}  ·  frames ${F(sel.a)}–${F(sel.b)}` : `${TC(T)}  ·  frame ${F(T)}`;
+  const setSel = (a, b) => { sel = a == null ? null : { a: clamp(Math.min(a, b)), b: clamp(Math.max(a, b)) }; if (sel && sel.b - sel.a < 1 / fps) sel = null;
+    const el = $('#sel'); el.style.display = sel ? 'block' : 'none'; if (sel) { el.style.left = pct(sel.a); el.style.width = pct(sel.b - sel.a); } $('#where').textContent = 'Note on ' + where(); $('#clr').disabled = !sel; };
+  const head = () => { const open = notes.filter(n => !n.done).length; $('#st').textContent = status === 'approved' ? '✓ approved' : status === 'changes' ? 'notes sent' : 'in review'; $('#st').classList.toggle('ok', status === 'approved'); $('#send').disabled = !open; $('#ok').disabled = !!open; };
+  const post = async extra => { clearTimeout(timer); const r = await api('/api/notes', { method: 'POST', body: { notes, ...extra } }); status = r.status; head(); return r; };
+  const changed = () => { clearTimeout(timer); timer = setTimeout(() => post().catch(e => toast('Not saved: ' + e.message, true)), 400); list(); layout(); head(); };
+  function list() {
+    const box = $('#list'); box.replaceChildren(); if (!notes.length) box.append(h('div', { id: 'none' }, 'No notes yet. Stop on a frame, or drag on the timeline to select frames, then write what to change.'));
+    [...notes].sort((a, b) => a.t0 - b.t0).forEach(n => box.append(h('div', { class: 'note' + (n.done ? ' done' : ''), onclick: () => { stop(); seek(n.t0); setSel(n.t1 > n.t0 ? n.t0 : null, n.t1); } },
+      h('div', { class: 'w' }, h('span', {}, (n.t1 > n.t0 ? `${TC(n.t0)} → ${TC(n.t1)} · f${n.f0}–${n.f1}` : `${TC(n.t0)} · f${n.f0}`) + (n.beat != null ? ` · beat ${n.beat}` : '') + (n.done ? ' · done' : '')),
+        h('button', { title: 'Delete this note', 'aria-label': 'Delete this note', onclick: e => { e.stopPropagation(); notes = notes.filter(x => x !== n); changed(); } }, '✕')), h('p', {}, n.text))));
+  }
+  function layout() {
+    const lb = tl.querySelector('.beats'), lm = tl.querySelector('.marks'); lb.replaceChildren(); lm.replaceChildren(); tl.classList.toggle('plain', !beats.length);
+    beats.forEach(b => lb.append(h('div', { class: 'bt', 'data-a': b.t0, 'data-b': b.t1, title: b.says || '', style: { left: pct(b.t0), width: `calc(${pct(b.t1 - b.t0)} - 2px)` } }, String(b.n))));
+    notes.forEach(n => lm.append(h('div', { class: 'mk' + (n.done ? ' done' : ''), title: n.text, style: { left: pct(n.t0), width: pct(Math.max(0, n.t1 - n.t0)) } })));
+  }
+  const add = () => { const text = $('#text').value.trim(); if (!text) { $('#text').focus(); return; } const a = sel ? sel.a : T, b = sel ? sel.b : T;
+    notes.push({ id: Date.now(), t0: a, t1: b, f0: F(a), f1: F(b), beat: beats.find(x => a >= x.t0 && a < x.t1)?.n ?? null, text, done: false }); $('#text').value = ''; setSel(null); changed(); };
+
+  // ---------- timeline: click = go there, drag = select frames
+  const at = e => { const r = tl.getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width * dur); };
+  tl.addEventListener('pointerdown', e => { stop(); const t0 = at(e), x0 = e.clientX; let drag = false; tl.setPointerCapture(e.pointerId); seek(t0);
+    const mv = ev => { if (!drag && Math.abs(ev.clientX - x0) > 4) drag = true; if (drag) { setSel(t0, at(ev)); seek(at(ev)); } };
+    const up = () => { tl.removeEventListener('pointermove', mv); tl.removeEventListener('pointerup', up); if (!drag) setSel(sel?.a ?? null, sel?.b ?? null); $('#where').textContent = 'Note on ' + where(); };
+    tl.addEventListener('pointermove', mv); tl.addEventListener('pointerup', up); });
+  addEventListener('keydown', e => { const typing = e.target.closest?.('textarea,input');
+    if (typing) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); add(); } else if (e.key === 'Escape') e.target.blur(); return; }
+    const k = e.key.toLowerCase(), step = (e.shiftKey ? 10 : 1) / fps;
+    if (k === ' ') { e.preventDefault(); playing ? stop() : play(); }
+    else if (k === 'arrowleft') { e.preventDefault(); stop(); seek(T - step); } else if (k === 'arrowright') { e.preventDefault(); stop(); seek(T + step); }
+    else if (k === 'i') setSel(T, sel ? sel.b : Math.min(dur, T + 1)); else if (k === 'o') setSel(sel ? sel.a : Math.max(0, T - 1), T);
+    else if (k === 'escape') setSel(null); else if (k === 'n') { e.preventDefault(); stop(); $('#text').focus(); }
+    $('#where').textContent = 'Note on ' + where(); });
+  $('#play').onclick = () => playing ? stop() : play(); $('#add').onclick = add; $('#clr').onclick = () => setSel(null);
+  $('#send').onclick = async () => { try { const r = await post({ send: true }); try { await navigator.clipboard.writeText(`Film notes ready (${r.open}).`); } catch { } toast('Notes sent. Claude fixes them in the chat; this page shows the changes when they are done.'); } catch (e) { toast(e.message, true); } };
+  $('#ok').onclick = async () => { try { await post({ approve: true }); toast('Approved. Claude carries on to the render.'); goNext('edit', 2200); } catch (e) { toast(e.message, true); } };
+  setInterval(() => { if (!sel && !playing) $('#where').textContent = 'Note on ' + where(); }, 300);
+  setSel(null); list(); layout(); head(); requestAnimationFrame(tick);
+}
+</script></body></html>

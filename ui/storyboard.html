@@ -1,0 +1,115 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Storyboard</title><link rel="stylesheet" href="/ui/base.css">
+<style>
+body{display:grid;grid-template-rows:auto 46px minmax(0,1fr) 214px;height:100vh;overflow:hidden}
+header{display:flex;align-items:center;gap:10px;padding:0 16px;background:var(--color-paper-2);border-bottom:1px solid var(--color-rule);white-space:nowrap}
+header h1{font-size:15px;margin:0}.sp{flex:1}.mono{font:12px var(--font-outlier);color:var(--color-muted)}
+.st{font:11px var(--font-outlier);color:var(--color-muted);border:1px solid var(--color-rule-2);border-radius:99px;padding:2px 9px}.st.ok{color:var(--color-live);border-color:var(--color-live)}
+#mid{display:grid;grid-template-columns:minmax(0,1fr) 340px;min-height:0}
+#stage{position:relative;overflow:hidden;background:#000;min-height:0}
+#stage iframe{position:absolute;left:50%;top:50%;border:0;transform-origin:0 0;background:#000}
+#stage img,#stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#tag{position:absolute;left:12px;top:10px;z-index:2;font:600 11px var(--font-outlier);background:var(--color-accent);color:var(--color-accent-ink);padding:2px 8px;border-radius:99px}
+aside{border-left:1px solid var(--color-rule);background:var(--color-paper-2);padding:14px;overflow:auto;min-height:0}
+#bn{font:600 26px var(--font-outlier);color:var(--color-muted)}#bn.ok{color:var(--color-live)}#bn.change{color:var(--color-accent)}
+#bt{font:12px var(--font-outlier);color:var(--color-muted);margin:2px 0 12px}
+#says{font-size:16px;margin:0 0 8px;unicode-bidi:plaintext}#shows{color:var(--color-ink-2);font-size:13px;margin:0 0 14px}
+.act{display:flex;gap:6px;margin-bottom:8px}.act button{flex:1}
+.act .good.on{background:var(--color-live);border-color:var(--color-live);color:var(--color-accent-ink);font-weight:600}
+.act .chg.on{background:var(--color-accent);border-color:var(--color-accent);color:var(--color-accent-ink);font-weight:600}
+textarea{width:100%;min-height:84px;resize:vertical;background:var(--color-paper);color:var(--color-ink);border:1px solid var(--color-rule-2);border-radius:8px;padding:8px;font:13px var(--font-body)}
+.nav{display:flex;gap:6px;margin-top:10px}.nav button{flex:1}
+#bot{border-top:1px solid var(--color-rule);background:var(--color-paper);display:grid;grid-template-rows:34px 1fr;min-height:0}
+#bar{display:flex;align-items:center;gap:10px;padding:0 14px;font:12px var(--font-outlier);color:var(--color-muted);white-space:nowrap;overflow:hidden}#bar b{color:var(--color-ink);font-weight:500}
+#bar kbd{color:var(--color-ink);border:1px solid var(--color-rule-2);border-radius:4px;padding:0 5px;margin-right:3px;font:inherit}
+#tl{position:relative;margin:0 14px 10px;cursor:pointer;user-select:none;overflow:hidden}
+.lane{position:absolute;left:0;right:0}.lane.beats{top:2px;height:74px}.lane.words{top:82px;height:22px}#wave{position:absolute;left:0;top:108px;width:100%;height:56px}
+.bt{position:absolute;top:0;bottom:0;border-radius:6px;background:var(--color-paper-3) center/cover no-repeat;border:1px solid var(--color-rule-2);overflow:hidden}
+.bt b{position:absolute;left:4px;top:3px;font:600 11px var(--font-outlier);background:#000a;color:var(--color-ink);padding:0 5px;border-radius:4px}
+.bt span{position:absolute;left:5px;right:5px;bottom:3px;font-size:11px;color:var(--color-ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;unicode-bidi:plaintext}
+.bt.sel{border:2px solid #fff}.bt.ok{border-color:var(--color-live)}.bt.ok b{background:var(--color-live);color:var(--color-accent-ink)}
+.bt.change{border-color:var(--color-accent)}.bt.change b{background:var(--color-accent);color:var(--color-accent-ink)}
+.wd{position:absolute;top:2px;font-size:11px;color:var(--color-ink-2);white-space:nowrap;transform:translateX(-50%)}
+#ph{position:absolute;top:0;bottom:0;width:2px;background:#fff;pointer-events:none}
+</style></head>
+<body><header><h1>Storyboard</h1><span class="st" id="st"></span><span class="sp"></span><span class="mono" id="count"></span><button id="send">Send notes to Claude</button><button class="primary" id="ok">Approve storyboard</button></header>
+<div id="mid"><div id="stage"><span id="tag"></span></div>
+<aside><div id="bn"></div><div id="bt"></div><p id="says" dir="auto"></p><p id="shows"></p>
+<div class="act"><button class="good" id="good">Good</button><button class="chg" id="chg">Change</button></div>
+<textarea id="note" placeholder="What to change in this beat…"></textarea>
+<div class="nav"><button id="prev">← Beat before</button><button id="nxt">Next beat →</button></div></aside></div>
+<div id="bot"><div id="bar"><button id="play">Play</button><b id="tc">0:00.00</b><span id="len"></span><span class="sp"></span>
+<span><kbd>Space</kbd>play</span><span><kbd>←</kbd><kbd>→</kbd>beat</span><span><kbd>G</kbd>good</span><span><kbd>N</kbd>note</span><span><kbd>click</kbd>a beat to see it</span></div>
+<div id="tl"><div class="lane beats"></div><div class="lane words"></div><canvas id="wave"></canvas><div id="ph"></div></div></div>
+<div id="toast"></div>
+<script type="module">
+import { h, api, toast, TC, $ } from '/ui/kit.js'; import { mountSteps, waitFor, goNext } from '/ui/steps.js';
+await mountSteps('storyboard');
+const sb = await api('/api/storyboard');
+if (sb.none) { $('#mid').replaceChildren(); $('#bot').replaceChildren(); $('#send').hidden = $('#ok').hidden = true; waitFor($('#mid'), 'storyboard', 'Claude is drawing the storyboard.'); }
+else {
+  const beats = sb.beats, W = +sb.w || 1920, H = +sb.h || 1080, stage = $('#stage'), tl = $('#tl');
+  const dur = Math.max(...beats.map(b => b.t1), 0.1), pct = t => t / dur * 100 + '%';
+  const audio = sb.audio ? new Audio('/film/' + sb.audio) : null; if (audio) audio.preload = 'auto';
+  let status = sb.status || 'review', timer = 0, cur = beats[0], T = 0, playing = false, last = performance.now(), loop0 = performance.now(), view = null, viewSrc = '';
+  const isClip = f => /\.(mp4|webm|mov)$/i.test(f);
+  const fit = () => { if (view?.tagName === 'IFRAME') { const k = Math.min(stage.clientWidth / W, stage.clientHeight / H); view.style.transform = `translate(${-W * k / 2}px, ${-H * k / 2}px) scale(${k})`; } };
+  new ResizeObserver(fit).observe(stage);
+
+  // what the selected beat looks like: its motion (a page or a clip) when it has one, else its first still
+  function show(b) {
+    const src = b.motion || b.stills?.[0] || ''; $('#tag').textContent = b.motion ? 'motion' : src ? 'still' : 'no picture yet';
+    if (src !== viewSrc) { view?.remove(); viewSrc = src; view = !src ? null : isClip(src) ? h('video', { src: '/film/' + src, loop: true, muted: true, autoplay: true, playsinline: true })
+      : b.motion ? h('iframe', { src: '/film/' + src, title: 'Motion of the beat', style: { width: W + 'px', height: H + 'px' } }) : h('img', { src: '/film/' + src, alt: `Beat ${b.n}` });
+      if (view) stage.append(view); fit(); }
+    loop0 = performance.now();
+  }
+  // a motion page that can draw any second (window.renderOut) follows the playhead; when stopped it loops its beat
+  const drive = now => { if (view?.tagName !== 'IFRAME') return; const w = view.contentWindow; if (!w) return;
+    if (w.READY !== true && typeof w.__ready?.then === 'function' && !w.__hook) { w.__hook = true; w.__ready.then(() => { w.READY = true; }, () => { }); }
+    if (w.READY === true && typeof w.renderOut === 'function') { const len = cur.t1 - cur.t0 + 0.6; try { w.renderOut(playing ? T : cur.t0 + Math.min(cur.t1 - cur.t0, ((now - loop0) / 1000) % len)); } catch { } } };
+
+  const reviews = () => Object.fromEntries(beats.map(b => [b.n, { review: b.review || null, note: b.note || '' }]));
+  const head = () => { const chg = beats.filter(b => b.review === 'change').length, good = beats.filter(b => b.review === 'ok').length;
+    $('#count').textContent = `${beats.length} beats · ${good} good · ${chg} to change`; $('#st').textContent = status === 'approved' ? '✓ approved' : status === 'changes' ? 'notes sent' : 'in review'; $('#st').classList.toggle('ok', status === 'approved');
+    $('#ok').disabled = chg > 0; $('#send').disabled = !beats.some(b => b.review === 'change' || b.note); };
+  const post = async extra => { clearTimeout(timer); const r = await api('/api/storyboard', { method: 'POST', body: { beats: reviews(), ...extra } }); status = r.status; head(); return r; };
+  const changed = () => { clearTimeout(timer); timer = setTimeout(() => post().catch(e => toast('Not saved: ' + e.message, true)), 500); paint(); head(); };
+  function paint() {
+    for (const el of tl.querySelectorAll('.bt')) { const b = beats[+el.dataset.i]; el.className = 'bt ' + (b.review || '') + (b === cur ? ' sel' : ''); }
+    $('#bn').textContent = 'Beat ' + String(cur.n).padStart(2, '0'); $('#bn').className = cur.review || ''; $('#bt').textContent = `${TC(cur.t0)} → ${TC(cur.t1)} · ${(cur.t1 - cur.t0).toFixed(1)} s`;
+    $('#says').textContent = cur.says || ''; $('#shows').textContent = cur.shows || ''; $('#good').classList.toggle('on', cur.review === 'ok'); $('#chg').classList.toggle('on', cur.review === 'change');
+    if (document.activeElement !== $('#note')) $('#note').value = cur.note || '';
+  }
+  const select = (b, seekTo = true) => { if (!b) return; cur = b; if (seekTo) seek(b.t0); show(b); paint(); };
+  const seek = t => { T = Math.max(0, Math.min(dur, t)); if (audio) { try { audio.currentTime = T; } catch { } } pos(); };
+  const pos = () => { $('#ph').style.left = pct(T); $('#tc').textContent = TC(T); };
+  const stop = () => { playing = false; audio?.pause(); $('#play').textContent = 'Play'; loop0 = performance.now(); };
+  const play = () => { if (T >= dur - 0.02) seek(0); playing = true; last = performance.now(); audio?.play().catch(() => { }); $('#play').textContent = 'Pause'; };
+  const tick = now => { const dt = (now - last) / 1000; last = now;
+    if (playing) { T = audio && !audio.paused ? audio.currentTime : T + dt; if (T >= dur) { T = dur; stop(); } pos(); const b = beats.find(x => T >= x.t0 && T < x.t1); if (b && b !== cur) select(b, false); }
+    drive(now); requestAnimationFrame(tick); };
+  const set = v => { cur.review = cur.review === v ? null : v; changed(); };
+
+  // ---------- the timeline: beats with their picture, the words under them, the voice under the words
+  const lb = tl.querySelector('.beats'), lw = tl.querySelector('.words');
+  beats.forEach((b, i) => lb.append(h('div', { class: 'bt', 'data-i': i, title: b.shows || '', style: { left: pct(b.t0), width: `calc(${pct(b.t1 - b.t0)} - 3px)`, backgroundImage: b.stills?.[0] ? `url("/film/${b.stills[0]}")` : null }, onclick: e => { e.stopPropagation(); stop(); select(b); } }, h('b', {}, String(b.n)), h('span', { dir: 'auto' }, b.says || ''))));
+  (sb.words || []).filter(w => +w[0] < dur).forEach(([s, e, w]) => lw.append(h('span', { class: 'wd', style: { left: pct((+s + +e) / 2) } }, w)));
+  tl.addEventListener('click', e => { const r = tl.getBoundingClientRect(), t = (e.clientX - r.left) / r.width * dur; stop(); seek(t); const b = beats.find(x => t >= x.t0 && t < x.t1); if (b) select(b, false); });
+  if (sb.audio) fetch('/api/media/peaks?f=' + encodeURIComponent(sb.audio)).then(r => r.ok ? r.arrayBuffer() : null).then(buf => { if (!buf) return; const pk = new Int8Array(buf), cv = $('#wave'), dpr = devicePixelRatio || 1;
+    const drawWave = () => { const w = cv.clientWidth, ht = cv.clientHeight; cv.width = w * dpr; cv.height = ht * dpr; const g = cv.getContext('2d'); g.scale(dpr, dpr); g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--color-accent-2');
+      const n = Math.min(pk.length / 2, Math.round(dur * 100)); let top = 1; for (let i = 0; i < n * 2; i++) top = Math.max(top, Math.abs(pk[i]));
+      for (let x = 0; x < w; x++) { const a = Math.floor(x / w * n), b = Math.max(a + 1, Math.floor((x + 1) / w * n)); let lo = 0, hi = 0; for (let i = a; i < b && i < n; i++) { lo = Math.min(lo, pk[2 * i]); hi = Math.max(hi, pk[2 * i + 1]); } const y0 = ht / 2 - hi / top * ht / 2, y1 = ht / 2 - lo / top * ht / 2; g.fillRect(x, y0, 1, Math.max(1, y1 - y0)); } };
+    drawWave(); new ResizeObserver(drawWave).observe(cv); }).catch(() => { });
+  $('#len').textContent = `of ${TC(dur)}`;
+
+  $('#note').oninput = () => { cur.note = $('#note').value; if (cur.note && cur.review !== 'change') cur.review = 'change'; changed(); };
+  $('#good').onclick = () => set('ok'); $('#chg').onclick = () => set('change'); $('#play').onclick = () => playing ? stop() : play();
+  const step = d => { stop(); select(beats[Math.max(0, Math.min(beats.length - 1, beats.indexOf(cur) + d))]); }; $('#prev').onclick = () => step(-1); $('#nxt').onclick = () => step(1);
+  addEventListener('keydown', e => { if (e.target.closest?.('textarea,input')) { if (e.key === 'Escape') e.target.blur(); return; } const k = e.key.toLowerCase();
+    if (k === ' ') { e.preventDefault(); playing ? stop() : play(); } else if (k === 'arrowleft') { e.preventDefault(); step(-1); } else if (k === 'arrowright') { e.preventDefault(); step(1); }
+    else if (k === 'g') set('ok'); else if (k === 'n') { e.preventDefault(); stop(); $('#note').focus(); } });
+  $('#send').onclick = async () => { try { await post({ send: true }); toast('Notes sent. Claude changes those beats in the chat; this page shows them when they are done.'); } catch (e) { toast(e.message, true); } };
+  $('#ok').onclick = async () => { try { await post({ approve: true }); toast('Approved. Claude builds the film in the chat; the Edit step opens here when it is ready.'); goNext('storyboard', 2200); } catch (e) { toast(e.message, true); } };
+  select(beats[0]); head(); requestAnimationFrame(tick);
+}
+</script></body></html>

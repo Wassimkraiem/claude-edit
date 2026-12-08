@@ -1,0 +1,7 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Rough cut</title>
+<link rel="stylesheet" href="/ui/base.css"><link rel="stylesheet" href="/ui/roughcut.css"></head>
+<body><main id="page"></main><div id="toast"></div>
+<script type="module">import { roughcutPage } from '/ui/roughcut-page.js'; import { mountSteps, waitFor } from '/ui/steps.js';
+const s = await mountSteps('roughcut'), page = document.getElementById('page');
+if (s.roughcut) roughcutPage(page, 'film'); else waitFor(page, 'roughcut', 'Claude is cutting the recording.');</script>
+</body></html>
